@@ -1,0 +1,182 @@
+
+from fastapi import FastAPI, HTTPException, Depends, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from database import get_db
+from exceptions.ai_exceptions import AIServiceError
+from models import User
+from dependencies import get_current_user
+
+from schemas.conversation import ConversationCreatedResponse
+from schemas.message import MessageHistoryResponse
+from schemas.message import ChatResponse
+from schemas.user import UserCreate, UserLogin, UserResponse
+
+from services.conversation_service import ConversationService
+from services.ai_service import AIService
+from services.auth_service import AuthService
+from services.token_service import create_access_token
+
+
+app = FastAPI(
+    title="Corporate AI Assistant",
+    description="API do assistente corporativo inteligente.",
+    version="1.0.0",
+    telemetry={"logs": False}
+)
+
+class ChatRequest(BaseModel):
+    message: str = Field(
+        min_length=1,
+        max_length=4000,
+        description="Mensagem enviada pelo usuário."
+    )
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "healthy",
+        "message": "API is running"
+    }
+
+@app.post(
+    "/auth/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def register_user(
+    user_data: UserCreate,
+    db: Session = Depends(get_db)
+):
+    try:
+        return AuthService.create_user(db, user_data)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(error)
+        ) from error
+
+@app.post("/auth/login")
+def login_user(
+    user_data: UserLogin,
+    db: Session = Depends(get_db)
+):
+    user = AuthService.authenticate_user(
+        db,
+        user_data.email,
+        user_data.password
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
+    access_token = create_access_token(user.id)
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
+
+@app.post("/conversations", response_model=ConversationCreatedResponse)
+def create_conversation(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    conversation = ConversationService.create_conversation(
+        db,
+        current_user.id
+    )
+
+    return {
+        "conversation_id": conversation.id,
+        "message": "Conversation created successfully."
+    }
+
+@app.post(
+    "/conversations/{conversation_id}/messages",
+    response_model=ChatResponse
+)
+def send_message(
+    conversation_id: str,
+    request: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    conversation = ConversationService.get_conversation(
+        db,
+        conversation_id,
+        current_user.id
+    )
+
+    if conversation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+
+    previous_messages = ConversationService.get_messages(
+        db,
+        conversation_id,
+        current_user.id
+    )
+
+    try:
+        response = AIService.generate_response(
+            previous_messages,
+            request.message
+        )
+    except AIServiceError as error:
+        raise HTTPException(
+            status_code=502,
+            detail="The AI service is temporarily unavailable."
+        ) from error
+
+    ConversationService.save_messages(
+        db,
+        conversation_id,
+        current_user.id,
+        request.message,
+        response.answer
+    )
+
+    return {
+        "conversation_id": conversation_id,
+        "message": request.message,
+        "response": response
+    }
+
+@app.get(
+    "/conversations/{conversation_id}/messages",
+    response_model=MessageHistoryResponse
+)
+def get_conversation_messages(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    conversation = ConversationService.get_conversation(
+        db,
+        conversation_id,
+        current_user.id
+    )
+
+    if conversation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+
+    messages = ConversationService.get_messages(
+        db,
+        conversation_id,
+        current_user.id
+    )
+
+    return {
+        "conversation_id": conversation_id,
+        "messages": messages
+    }
