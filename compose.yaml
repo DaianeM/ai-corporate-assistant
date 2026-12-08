@@ -21,6 +21,7 @@
       - .env
     environment:
       DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
+      QDRANT_URL: "http://qdrant:6333"
     ports:
       - "8000:8000"
     depends_on:
@@ -28,5 +29,15 @@
         condition: service_healthy
     command: sh -c "alembic upgrade head && uvicorn api:app --host 0.0.0.0 --port 8000"
 
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
 volumes:
   postgres_data:
+  qdrant_data:

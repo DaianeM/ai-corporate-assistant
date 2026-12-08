@@ -16,6 +16,7 @@ from services.conversation_service import ConversationService
 from services.ai_service import AIService
 from services.auth_service import AuthService
 from services.token_service import create_access_token
+from rag.retriever import Retriever
 
 
 app = FastAPI(
@@ -125,9 +126,14 @@ def send_message(
     )
 
     try:
+        retrieved_context = Retriever().retrieve(
+            query=request.message
+        )
+
         response = AIService.generate_response(
             previous_messages,
-            request.message
+            request.message,
+            context=retrieved_context
         )
     except AIServiceError as error:
         raise HTTPException(

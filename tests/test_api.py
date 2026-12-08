@@ -45,16 +45,20 @@ def test_send_message_returns_502_when_ai_service_fails():
 
     try:
         with patch(
-            "api.AIService.generate_response",
-            side_effect=AIServiceError(
-                "Failed to communicate with Gemini."
-            )
+            "api.Retriever.retrieve",
+            return_value=[]
         ):
-            response = client.post(
-                f"/conversations/{conversation_id}/messages",
-                json={"message": "O que é RAG?"},
-                headers=headers
-            )
+            with patch(
+                "api.AIService.generate_response",
+                side_effect=AIServiceError(
+                    "Failed to communicate with Gemini."
+                )
+            ):
+                response = client.post(
+                    f"/conversations/{conversation_id}/messages",
+                    json={"message": "O que é RAG?"},
+                    headers=headers
+                )
 
         assert response.status_code == 502
         assert response.json() == {

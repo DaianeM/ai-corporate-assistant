@@ -13,16 +13,32 @@ load_dotenv()
 class AIService:
 
     SYSTEM_INSTRUCTION = (
-        "Você é um assistente corporativo. "
-        "Responda em português, com linguagem profissional, "
-        "clara e objetiva. "
-        "Não invente informações."
+       "Quando a pergunta envolver informações internas da empresa, "
+        "responda exclusivamente com base no contexto documental fornecido. "
+        "Não utilize conhecimento externo ou informações gerais para "
+        "complementar a resposta. "
+        "Não acrescente leis, prazos, exigências ou procedimentos que "
+        "não estejam explicitamente presentes nos documentos. "
+        "Se o contexto não contiver informações suficientes, "
+        "informe que não encontrou essa informação na base de conhecimento. "
     )
+
+    @staticmethod
+    def _build_context(context: list[dict] | None) -> str:
+        if not context:
+            return "Nenhum documento relevante foi encontrado."
+
+        return "\n\n".join(
+            f"Fonte: {item['source']}\n"
+            f"Conteúdo: {item['text']}"
+            for item in context
+        )
 
     @staticmethod
     def generate_response(
         history: list,
-        user_message: str
+        user_message: str,
+        context: list[dict] | None = None
     ) -> AIResponse:
         api_key = os.getenv("GEMINI_API_KEY")
 
@@ -50,7 +66,14 @@ class AIService:
                 )
             )
 
-            response = chat.send_message(user_message)
+            formatted_context = AIService._build_context(context)
+
+            prompt = (
+                f"Pergunta do usuário:\n{user_message}\n\n"
+                f"Contexto documental:\n{formatted_context}"
+            )
+
+            response = chat.send_message(prompt)
 
             if not response.parsed:
                 raise AIServiceError(
