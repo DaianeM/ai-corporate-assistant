@@ -30,28 +30,14 @@ O projeto tem como objetivo desenvolver uma solução capaz de consultar documen
 - Prompt Engineering
 - Structured Outputs
 - Gerenciamento de contexto
-- Tool Calling
 
 ### RAG e recuperação de informações
-- LangChain
 - Qdrant (banco de dados vetorial)
-- Modelos de embeddings
-- Busca semântica e híbrida
-- Chunking e reranking
+- Gemini Embeddings
+- Busca semântica
+- Chunking
 
-### Agentes e orquestração
-- LangGraph
-- Model Context Protocol (MCP)
-- Agentes com ferramentas
-- Orquestração de tarefas
-
-### Frontend
-- React
-- TypeScript
-- Vite
-
-### Observabilidade e infraestrutura
-- Langfuse
+### Infraestrutura e testes
 - Docker
 - Docker Compose
 - Pytest
@@ -70,14 +56,16 @@ O projeto tem como objetivo desenvolver uma solução capaz de consultar documen
 - Modelagem de dados com SQLAlchemy.
 - Migrações de banco de dados com Alembic.
 - Ambiente conteinerizado com Docker Compose.
-- Estrutura inicial de carregamento e divisão de documentos para RAG.
+- Carregamento e divisão de documentos em chunks.
+- Geração de embeddings com Gemini.
+- Armazenamento e recuperação de vetores com Qdrant.
+- Busca semântica com filtragem por score threshold.
+- Integração do pipeline RAG à API.
+- Respostas fundamentadas no contexto documental.
 
 ### Planejadas
-- Pipeline RAG com LangChain e Qdrant.
-- Geração e armazenamento de embeddings.
-- Recuperação semântica e híbrida.
+- Busca híbrida.
 - Reranking de documentos recuperados.
-- Respostas fundamentadas em documentos corporativos.
 - Agentes com LangGraph.
 - Integração de ferramentas utilizando MCP.
 - Interface web com React e TypeScript.
@@ -130,7 +118,7 @@ Crie um arquivo `.env` com base no exemplo:
 cp .env.example .env
 ```
 
-Configure as variáveis necessárias, incluindo a chave de API do Google Gemini e as credenciais do banco de dados.
+Configure as variáveis necessárias, incluindo a chave de API do Google Gemini, o segredo JWT e as credenciais do banco de dados.
 
 ### 3. Iniciar a aplicação
 
@@ -138,7 +126,7 @@ Configure as variáveis necessárias, incluindo a chave de API do Google Gemini 
 docker compose up --build -d
 ```
 
-O Docker Compose iniciará o PostgreSQL e a API, executando as migrações do banco de dados.
+O Docker Compose iniciará o PostgreSQL, o Qdrant e a API, executando as migrações do banco de dados.
 
 ### 4. Acessar a documentação da API
 
@@ -150,9 +138,9 @@ O Docker Compose iniciará o PostgreSQL e a API, executando as migrações do ba
 Execute os testes automatizados com:
 
 ```bash
-pytest
+python -m pytest
 ```
 
 ## Status do projeto
 
-Em desenvolvimento. Novas funcionalidades de recuperação de informações (RAG), agentes de IA e observabilidade serão implementadas progressivamente.
+Em desenvolvimento. O projeto já conta com autenticação, gerenciamento de conversas e pipeline RAG integrado ao Google Gemini e Qdrant. Novas funcionalidades de recuperação de informações, agentes de IA, interface web e observabilidade serão implementadas progressivamente.
