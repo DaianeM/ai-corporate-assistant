@@ -2,6 +2,9 @@ from uuid import uuid4
 import os
 from qdrant_client import QdrantClient, models
 from qdrant_client.models import Filter, FieldCondition, MatchValue
+from qdrant_client.http.exceptions import ApiException
+
+from exceptions.ai_exceptions import RetrievalServiceError
 
 
 class VectorStore:
@@ -98,13 +101,18 @@ class VectorStore:
         ):
             raise ValueError("Score threshold must be between 0 and 1.")
 
-        response = self.client.query_points(
-            collection_name=self.COLLECTION_NAME,
-            query=query_vector,
-            limit=limit,
-            score_threshold=score_threshold,
-            with_payload=True
-        )
+        try:
+            response = self.client.query_points(
+                collection_name=self.COLLECTION_NAME,
+                query=query_vector,
+                limit=limit,
+                score_threshold=score_threshold,
+                with_payload=True
+            )
+        except ApiException as error:
+            raise RetrievalServiceError(
+                "Failed to retrieve documents from Qdrant."
+            ) from error
 
         return [
             {

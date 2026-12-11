@@ -3,7 +3,10 @@ from fastapi import FastAPI, HTTPException, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from database import get_db
-from exceptions.ai_exceptions import AIServiceError
+from exceptions.ai_exceptions import (
+    AIServiceError,
+    RetrievalServiceError
+)
 from models import User
 from dependencies import get_current_user
 
@@ -135,11 +138,19 @@ def send_message(
             request.message,
             context=retrieved_context
         )
+
     except AIServiceError as error:
         raise HTTPException(
             status_code=502,
             detail="The AI service is temporarily unavailable."
         ) from error
+
+    except RetrievalServiceError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="The document retrieval service is temporarily unavailable."
+        ) from error
+
 
     ConversationService.save_messages(
         db,
