@@ -1,17 +1,17 @@
 # Corporate AI Assistant
 
-API de um assistente corporativo inteligente, desenvolvida com Python e FastAPI, com integração a modelos de linguagem (LLMs), autenticação de usuários e persistência de conversas.
+Assistente corporativo inteligente desenvolvido com Python, FastAPI e Google Gemini, com arquitetura RAG (*Retrieval-Augmented Generation*), orquestração com LangGraph e integração de ferramentas utilizando MCP (*Model Context Protocol*).
 
-O projeto tem como objetivo desenvolver uma solução capaz de consultar documentos corporativos, recuperar informações relevantes, responder perguntas com base em fontes de conhecimento e executar tarefas por meio de agentes e ferramentas integradas.
+O projeto tem como objetivo permitir que colaboradores consultem informações de documentos corporativos em linguagem natural, recebendo respostas fundamentadas na base de conhecimento da organização.
 
 ## Objetivos do projeto
 
 - Desenvolver uma aplicação Full Stack com integração de Inteligência Artificial.
 - Implementar uma arquitetura RAG para consulta a documentos corporativos.
-- Construir agentes capazes de executar tarefas utilizando ferramentas.
-- Integrar modelos de linguagem e mecanismos de recuperação de informações.
+- Integrar modelos de linguagem a ferramentas utilizando MCP.
+- Orquestrar fluxos de geração de respostas com LangGraph.
 - Implementar autenticação, autorização e gerenciamento de conversas.
-- Aplicar práticas de testes, observabilidade e avaliação de aplicações com IA.
+- Aplicar práticas de testes e organização de aplicações com IA.
 
 ## Arquitetura e tecnologias
 
@@ -26,16 +26,22 @@ O projeto tem como objetivo desenvolver uma solução capaz de consultar documen
 
 ### Inteligência Artificial e LLMs
 - Google Gemini API
-- Modelos de linguagem (LLMs)
-- Prompt Engineering
 - Structured Outputs
-- Gerenciamento de contexto
+- Prompt Engineering
+- Gerenciamento de contexto e histórico de conversas
 
 ### RAG e recuperação de informações
 - Qdrant (banco de dados vetorial)
-- Gemini Embeddings
+- Gemini Embeddings (`gemini-embedding-001`)
+- LangChain Core (representação de documentos)
 - Busca semântica
-- Chunking
+- Chunking de documentos
+
+### Orquestração e ferramentas
+- LangGraph
+- Model Context Protocol (MCP)
+- Servidor MCP com transporte stdio
+- Ferramentas de consulta e listagem de documentos
 
 ### Infraestrutura e testes
 - Docker
@@ -51,7 +57,7 @@ O projeto tem como objetivo desenvolver uma solução capaz de consultar documen
 - Respostas estruturadas com classificação de categorias.
 - Cadastro e autenticação de usuários.
 - Autorização com JWT.
-- Gerenciamento de conversas.
+- Criação de conversas e consulta ao histórico de mensagens.
 - Persistência de mensagens no PostgreSQL.
 - Modelagem de dados com SQLAlchemy.
 - Migrações de banco de dados com Alembic.
@@ -62,20 +68,27 @@ O projeto tem como objetivo desenvolver uma solução capaz de consultar documen
 - Busca semântica com filtragem por score threshold.
 - Integração do pipeline RAG à API.
 - Respostas fundamentadas no contexto documental.
+- Tratamento de perguntas sem informações disponíveis na base de conhecimento.
+- Orquestração da geração de respostas com LangGraph.
+- Servidor MCP integrado à aplicação.
+- Ferramenta `search_knowledge_base` para consulta de documentos.
+- Ferramenta `list_knowledge_sources` para listagem das fontes disponíveis.
 
 ### Planejadas
 - Busca híbrida.
 - Reranking de documentos recuperados.
-- Agentes com LangGraph.
-- Integração de ferramentas utilizando MCP.
 - Interface web com React e TypeScript.
+- Listagem e seleção de conversas na interface.
 - Observabilidade e avaliação com Langfuse.
 
 ## Estrutura do projeto
 
 ```text
 ai-corporate-assistant/
+├── agents/
+├── exceptions/
 ├── knowledge_base/
+├── mcp_server/
 ├── migrations/
 ├── models/
 ├── rag/
@@ -90,10 +103,10 @@ ai-corporate-assistant/
 ├── alembic.ini
 ├── requirements.txt
 ├── .env.example
+├── .gitignore
+├── .dockerignore
 └── README.md
 ```
-
-A estrutura poderá evoluir conforme a implementação dos módulos de RAG, agentes e frontend.
 
 ## Configuração e execução
 
@@ -106,7 +119,7 @@ A estrutura poderá evoluir conforme a implementação dos módulos de RAG, agen
 ### 1. Clonar o repositório
 
 ```bash
-git clone <REPOSITORY_URL>
+git clone https://github.com/DaianeM/ai-corporate-assistant.git
 cd ai-corporate-assistant
 ```
 
@@ -118,7 +131,18 @@ Crie um arquivo `.env` com base no exemplo:
 cp .env.example .env
 ```
 
-Configure as variáveis necessárias, incluindo a chave de API do Google Gemini, o segredo JWT e as credenciais do banco de dados.
+Configure as variáveis necessárias:
+
+```env
+GEMINI_API_KEY=
+DATABASE_URL=
+JWT_SECRET_KEY=
+POSTGRES_DB=
+POSTGRES_USER=
+POSTGRES_PASSWORD=
+```
+
+Preencha os valores de acordo com seu ambiente. Não compartilhe nem versione o arquivo `.env`.
 
 ### 3. Iniciar a aplicação
 
@@ -126,12 +150,13 @@ Configure as variáveis necessárias, incluindo a chave de API do Google Gemini,
 docker compose up --build -d
 ```
 
-O Docker Compose iniciará o PostgreSQL, o Qdrant e a API, executando as migrações do banco de dados.
+O Docker Compose iniciará o PostgreSQL, o Qdrant e a API, executando as migrações do banco de dados na inicialização.
 
-### 4. Acessar a documentação da API
+### 4. Acessar a API
 
 - API: http://localhost:8000
 - Swagger UI: http://localhost:8000/docs
+- Health check: http://localhost:8000/health
 
 ## Testes
 
@@ -143,4 +168,8 @@ python -m pytest
 
 ## Status do projeto
 
-Em desenvolvimento. O projeto já conta com autenticação, gerenciamento de conversas e pipeline RAG integrado ao Google Gemini e Qdrant. Novas funcionalidades de recuperação de informações, agentes de IA, interface web e observabilidade serão implementadas progressivamente.
+Em desenvolvimento.
+
+O backend já conta com autenticação, gerenciamento de conversas, persistência de mensagens, pipeline RAG integrado ao Google Gemini e Qdrant, orquestração com LangGraph e ferramentas MCP.
+
+A próxima etapa é desenvolver a interface web com React e TypeScript para completar a aplicação Full Stack.

@@ -1,4 +1,5 @@
-from unittest.mock import patch
+
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -47,20 +48,19 @@ def test_send_message_returns_502_when_ai_service_fails():
 
     try:
         with patch(
-            "api.Retriever.retrieve",
-            return_value=[]
-        ):
-            with patch(
-                "api.AIService.generate_response",
+            "api.build_response_graph"
+        ) as mock_graph_builder:
+            mock_graph_builder.return_value.ainvoke = AsyncMock(
                 side_effect=AIServiceError(
                     "Failed to communicate with Gemini."
                 )
-            ):
-                response = client.post(
-                    f"/conversations/{conversation_id}/messages",
-                    json={"message": "O que é RAG?"},
-                    headers=headers
-                )
+            )
+
+            response = client.post(
+                f"/conversations/{conversation_id}/messages",
+                json={"message": "O que é RAG?"},
+                headers=headers
+            )
 
         assert response.status_code == 502
         assert response.json() == {
@@ -115,11 +115,14 @@ def test_send_message_returns_503_when_retrieval_service_fails():
 
     try:
         with patch(
-            "api.Retriever.retrieve",
-            side_effect=RetrievalServiceError(
-                "Failed to retrieve documents from Qdrant."
+            "api.build_response_graph"
+        ) as mock_graph_builder:
+            mock_graph_builder.return_value.ainvoke = AsyncMock(
+                side_effect=RetrievalServiceError(
+                    "Failed to retrieve documents from Qdrant."
+                )
             )
-        ):
+
             response = client.post(
                 f"/conversations/{conversation_id}/messages",
                 json={"message": "O que é RAG?"},

@@ -1,6 +1,5 @@
-
 from fastapi import FastAPI, HTTPException, Depends, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from database import get_db
 from exceptions.ai_exceptions import (
@@ -16,11 +15,9 @@ from schemas.message import ChatResponse
 from schemas.user import UserCreate, UserLogin, UserResponse
 
 from services.conversation_service import ConversationService
-from services.ai_service import AIService
 from services.auth_service import AuthService
 from services.token_service import create_access_token
-from rag.retriever import Retriever
-
+from agents.response_graph import build_response_graph
 
 app = FastAPI(
     title="Corporate AI Assistant",
@@ -35,6 +32,13 @@ class ChatRequest(BaseModel):
         max_length=4000,
         description="Mensagem enviada pelo usuário."
     )
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 @app.get("/health")
 def health_check():
@@ -104,7 +108,8 @@ def create_conversation(
     "/conversations/{conversation_id}/messages",
     response_model=ChatResponse
 )
-def send_message(
+
+async def send_message(
     conversation_id: str,
     request: ChatRequest,
     db: Session = Depends(get_db),
@@ -129,15 +134,14 @@ def send_message(
     )
 
     try:
-        retrieved_context = Retriever().retrieve(
-            query=request.message
-        )
+        graph = build_response_graph()
 
-        response = AIService.generate_response(
-            previous_messages,
-            request.message,
-            context=retrieved_context
-        )
+        result = await graph.ainvoke({
+            "history": previous_messages,
+            "user_message": request.message
+        })
+
+        response = result["response"]
 
     except AIServiceError as error:
         raise HTTPException(
