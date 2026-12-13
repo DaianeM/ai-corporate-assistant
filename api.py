@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, HTTPException, Depends, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -9,7 +11,7 @@ from exceptions.ai_exceptions import (
 from models import User
 from dependencies import get_current_user
 
-from schemas.conversation import ConversationCreatedResponse
+from schemas.conversation import ConversationCreatedResponse, ConversationListItem
 from schemas.message import MessageHistoryResponse
 from schemas.message import ChatResponse
 from schemas.user import UserCreate, UserLogin, UserResponse
@@ -18,12 +20,47 @@ from services.conversation_service import ConversationService
 from services.auth_service import AuthService
 from services.token_service import create_access_token
 from agents.response_graph import build_response_graph
+from fastapi.middleware.cors import CORSMiddleware
+
+DEFAULT_CORS_ORIGIN = "http://localhost:5173"
+
+
+def parse_cors_origins(value: str | None) -> list[str]:
+    if value is None or not value.strip():
+        return [DEFAULT_CORS_ORIGIN]
+
+    origins = [
+        origin.strip()
+        for origin in value.split(",")
+        if origin.strip()
+    ]
+
+    if not origins:
+        return [DEFAULT_CORS_ORIGIN]
+
+    if "*" in origins:
+        raise ValueError(
+            "CORS_ORIGINS cannot include '*' when allow_credentials is enabled."
+        )
+
+    return origins
+
+
+cors_origins = parse_cors_origins(os.getenv("CORS_ORIGINS"))
 
 app = FastAPI(
     title="Corporate AI Assistant",
     description="API do assistente corporativo inteligente.",
     version="1.0.0",
     telemetry={"logs": False}
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 class ChatRequest(BaseModel):
@@ -89,6 +126,12 @@ def login_user(
         "token_type": "bearer"
     }
 
+@app.get("/auth/me", response_model=UserResponse)
+def get_authenticated_user(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user
+
 @app.post("/conversations", response_model=ConversationCreatedResponse)
 def create_conversation(
     db: Session = Depends(get_db),
@@ -103,6 +146,19 @@ def create_conversation(
         "conversation_id": conversation.id,
         "message": "Conversation created successfully."
     }
+
+@app.get(
+    "/conversations",
+    response_model=list[ConversationListItem]
+)
+def list_conversations(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return ConversationService.list_conversations(
+        db,
+        current_user.id
+    )
 
 @app.post(
     "/conversations/{conversation_id}/messages",

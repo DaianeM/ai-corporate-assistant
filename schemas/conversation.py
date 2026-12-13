@@ -13,3 +13,11 @@ class ConversationResponse(BaseModel):
 class ConversationCreatedResponse(BaseModel):
     conversation_id: str
     message: str
+
+
+class ConversationListItem(BaseModel):
+    id: str
+    title: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

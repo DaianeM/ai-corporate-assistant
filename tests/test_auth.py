@@ -160,6 +160,87 @@ def test_register_user_with_existing_email():
             db.close()
 
 
+def test_get_authenticated_user():
+    email = f"me-{uuid4()}@example.com"
+    password = "TestPassword123!"
+
+    try:
+        register_response = client.post(
+            "/auth/register",
+            json={
+                "email": email,
+                "password": password
+            }
+        )
+
+        assert register_response.status_code == 201
+        user_id = register_response.json()["id"]
+
+        login_response = client.post(
+            "/auth/login",
+            json={
+                "email": email,
+                "password": password
+            }
+        )
+
+        assert login_response.status_code == 200
+        token = login_response.json()["access_token"]
+
+        me_response = client.get(
+            "/auth/me",
+            headers={
+                "Authorization": f"Bearer {token}"
+            }
+        )
+
+        assert me_response.status_code == 200
+
+        user_data = me_response.json()
+
+        assert user_data["id"] == user_id
+        assert user_data["email"] == email
+        assert "hashed_password" not in user_data
+        assert "password" not in user_data
+
+        ignored_id_response = client.get(
+            "/auth/me",
+            params={"user_id": str(uuid4())},
+            headers={
+                "Authorization": f"Bearer {token}"
+            }
+        )
+
+        assert ignored_id_response.status_code == 200
+        assert ignored_id_response.json()["id"] == user_id
+
+        missing_token_response = client.get("/auth/me")
+
+        assert missing_token_response.status_code in (401, 403)
+
+        invalid_token_response = client.get(
+            "/auth/me",
+            headers={
+                "Authorization": "Bearer invalid-token"
+            }
+        )
+
+        assert invalid_token_response.status_code == 401
+
+    finally:
+        db = SessionLocal()
+
+        try:
+            db.query(User).filter(
+                User.email == email
+            ).delete()
+
+            db.commit()
+
+        finally:
+            db.close()
+
+
 def test_login_with_incorrect_password():
     email = f"invalid-{uuid4()}@example.com"
     password = "TestPassword123!"

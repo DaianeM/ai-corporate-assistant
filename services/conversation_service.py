@@ -1,3 +1,4 @@
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from models import Conversation, Message
@@ -49,6 +50,67 @@ class ConversationService:
             .order_by(Message.created_at.asc())
             .all()
         )
+
+    @staticmethod
+    def list_conversations(db: Session, user_id: str):
+        ranked_user_messages = (
+            db.query(
+                Message.conversation_id.label("conversation_id"),
+                Message.content.label("content"),
+                func.row_number().over(
+                    partition_by=Message.conversation_id,
+                    order_by=(
+                        Message.created_at.asc(),
+                        Message.id.asc()
+                    )
+                ).label("message_rank")
+            )
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .filter(
+                Conversation.user_id == user_id,
+                Message.role == "user"
+            )
+            .subquery()
+        )
+
+        first_user_message = (
+            db.query(
+                ranked_user_messages.c.conversation_id.label(
+                    "conversation_id"
+                ),
+                ranked_user_messages.c.content.label("content")
+            )
+            .filter(ranked_user_messages.c.message_rank == 1)
+            .subquery()
+        )
+
+        rows = (
+            db.query(
+                Conversation.id,
+                Conversation.created_at,
+                first_user_message.c.content
+            )
+            .outerjoin(
+                first_user_message,
+                first_user_message.c.conversation_id == Conversation.id
+            )
+            .filter(Conversation.user_id == user_id)
+            .order_by(desc(Conversation.created_at))
+            .all()
+        )
+
+        return [
+            {
+                "id": conversation_id,
+                "title": (
+                    content[:50]
+                    if content is not None
+                    else "Nova conversa"
+                ),
+                "created_at": created_at
+            }
+            for conversation_id, created_at, content in rows
+        ]
 
     @staticmethod
     def save_messages(
