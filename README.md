@@ -6,6 +6,10 @@ A aplicação utiliza **Retrieval-Augmented Generation (RAG)** para recuperar in
 
 O projeto integra API, persistência de dados, recuperação vetorial, integração com LLMs, autenticação e interface web.
 
+## Demonstração da aplicação
+
+As capturas de tela da aplicação estão disponíveis em `docs/screenshots/`, incluindo as telas de login, cadastro, interface principal e consulta com RAG.
+
 ## Funcionalidades
 
 - Cadastro, login e autenticação com JWT.
